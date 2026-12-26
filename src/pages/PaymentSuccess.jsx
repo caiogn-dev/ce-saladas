@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import * as storeApi from '../services/storeApi';
+import { ehPagamentoPorLink, numeroDePedidoExibivel } from '../utils/numeroDePedidoExibivel';
 
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '5563991386719';
 const POLL_INTERVAL_MS = 20000; // 20s
@@ -87,13 +88,14 @@ const PaymentSuccess = () => {
     return () => clearInterval(timer);
   }, [router.isReady, orderStatus]);
 
-  const displayOrderNumber = orderDetails?.order_number || orderNumber;
+  const displayOrderNumber = numeroDePedidoExibivel(orderDetails?.order_number, orderNumber);
+  const pagouPorLink = !orderDetails && ehPagamentoPorLink(orderNumber);
 
   const generateWhatsAppUrl = () => {
     if (whatsappUrl) return whatsappUrl;
-    const message = displayOrderNumber
-      ? `Olá! Gostaria de confirmar meu pedido #${displayOrderNumber}.`
-      : 'Olá! Acabei de fazer um pedido e gostaria de confirmar.';
+    let message = 'Olá! Acabei de fazer um pedido e gostaria de confirmar.';
+    if (displayOrderNumber) message = `Olá! Gostaria de confirmar meu pedido #${displayOrderNumber}.`;
+    else if (pagouPorLink) message = 'Olá! Acabei de pagar pelo link que vocês me mandaram.';
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   };
 
@@ -114,6 +116,7 @@ const PaymentSuccess = () => {
     if (isReadyForPickup) return 'Seu pedido está pronto! Pode vir buscar.';
     if (isOutForDelivery) return 'Seu pedido saiu para entrega. Fique de olho!';
     if (isDelivered) return 'Seu pedido foi entregue. Bom apetite!';
+    if (pagouPorLink) return 'Recebemos seu pagamento. Obrigado!';
     if (isCash) return 'Em breve seu pedido estará pronto para retirada. O pagamento será feito na retirada.';
     return 'Seu pedido foi processado com sucesso.';
   };
@@ -174,7 +177,7 @@ const PaymentSuccess = () => {
           </div>
         )}
 
-        {!loading && !isDelivered && (
+        {!loading && !isDelivered && !pagouPorLink && (
           <p className="status-note">
             {isCash
               ? 'Você será notificado quando o pedido estiver pronto.'
@@ -185,7 +188,7 @@ const PaymentSuccess = () => {
         <div className="whatsapp-confirmation">
           <p className="whatsapp-text">
             <span className="whatsapp-icon">📱</span>
-            Confirme seu pedido pelo WhatsApp para agilizar!
+            {pagouPorLink ? 'Avise a gente pelo WhatsApp!' : 'Confirme seu pedido pelo WhatsApp para agilizar!'}
           </p>
           <a
             href={generateWhatsAppUrl()}
